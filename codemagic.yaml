@@ -1,0 +1,41 @@
+workflows:
+  thanhca-ios-unsigned:
+    name: Build ThanhCa IPA from ZIP (Unsigned)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      node: 20
+      xcode: latest
+    scripts:
+      - name: Unzip project
+        script: |
+          rm -rf thanhca-ipa
+          unzip -q thanhca-ipa-v2-github.zip
+      - name: Install Capacitor dependencies
+        script: |
+          cd thanhca-ipa
+          npm install --no-audit --no-fund
+      - name: Add & sync iOS platform
+        script: |
+          cd thanhca-ipa
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+      - name: Build unsigned Release .app
+        script: |
+          cd thanhca-ipa/ios/App
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO
+          else
+            xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO
+          fi
+      - name: Package ThanhCa.ipa
+        script: |
+          cd thanhca-ipa
+          mkdir -p Payload
+          cp -r ios/App/build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          zip -qr ../ThanhCa.ipa Payload
+          ls -lh ../ThanhCa.ipa
+    artifacts:
+      - ThanhCa.ipa
